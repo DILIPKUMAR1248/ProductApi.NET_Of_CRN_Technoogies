@@ -1,0 +1,38 @@
+version: "3.9"
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: productapi-db
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "Your_password123"
+    ports:
+      - "1433:1433"
+    volumes:
+      - mssql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"Your_password123\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: src/API/Dockerfile
+    container_name: productapi-api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ConnectionStrings__DefaultConnection: "Server=db;Database=ProductApiDb;User Id=sa;Password=Your_password123;TrustServerCertificate=True;"
+      Jwt__Issuer: "ProductApi"
+      Jwt__Audience: "ProductApiClients"
+      Jwt__Secret: "CHANGE_THIS_TO_A_LONG_RANDOM_SECRET_VALUE_AT_LEAST_32_CHARS"
+    ports:
+      - "8080:8080"
+
+volumes:
+  mssql-data:
